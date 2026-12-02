@@ -16,14 +16,18 @@ This project is a web application designed to analyze pixel intensity changes in
 
 ### Deployment
 1. **Backend**
-   - Requires Python 3.
-   - Install dependencies: `pip install fastapi uvicorn opencv-python numpy python-multipart`
+   - Tested with Python 3.12.
+   - Install dependencies: `python -m pip install -r backend/requirements.txt`
    - Ensure FFmpeg is installed and added to the system PATH.
    - Start the backend server: `cd backend` then run `uvicorn main:app --reload` (or `python main.py`).
 2. **Frontend**
-   - Requires Node.js.
-   - Install dependencies: `cd frontend` then run `npm install`.
+   - Tested with Node.js 24.
+   - Install dependencies: `cd frontend` then run `npm ci`.
    - Start the development server: `npm run dev`.
+
+### Offline analysis check
+
+After installing the backend requirements, run `cd backend` and `python -m unittest -v test_analysis`. The test generates two MP4 samples locally (6 and 5 frames at 12 FPS) and verifies frame counts and FFT reconstruction against the detrended decoded luminance. Both samples passed with Python 3.12, including the even-length Nyquist coefficient.
 
 ### Usage
 1. **Cropper Tab**
@@ -47,13 +51,13 @@ This project is a web application designed to analyze pixel intensity changes in
 
 ### デプロイ方法
 1. **バックエンド**
-   - Python 3が必要です。
-   - 依存パッケージのインストール: `pip install fastapi uvicorn opencv-python numpy python-multipart`
+   - Python 3.12で動作確認済みです。
+   - 依存パッケージのインストール: `python -m pip install -r backend/requirements.txt`
    - FFmpegがインストールされ、システムのPATHに追加されていることを確認します。
    - バックエンドサーバーの起動: `cd backend` の後、`uvicorn main:app --reload` (または `python main.py`) を実行します。
 2. **フロントエンド**
-   - Node.jsが必要です。
-   - 依存パッケージのインストール: `cd frontend` の後、`npm install` を実行します。
+   - Node.js 24で動作確認済みです。
+   - 依存パッケージのインストール: `cd frontend` の後、`npm ci` を実行します。
    - 開発サーバーの起動: `npm run dev` を実行します。
 
 ### 使用方法
@@ -78,13 +82,13 @@ This project is a web application designed to analyze pixel intensity changes in
 
 ### 部署方法
 1. **后端**
-   - 需要 Python 3 环境。
-   - 安装依赖：`pip install fastapi uvicorn opencv-python numpy python-multipart`
+   - 已使用 Python 3.12 验证。
+   - 安装依赖：`python -m pip install -r backend/requirements.txt`
    - 确保系统已安装 FFmpeg 并已添加到环境变量 PATH 中。
    - 运行后端服务器：`cd backend` 后执行 `uvicorn main:app --reload` (或 `python main.py`)。
 2. **前端**
-   - 需要 Node.js 环境。
-   - 安装依赖：`cd frontend` 后执行 `npm install`。
+   - 已使用 Node.js 24 验证。
+   - 安装依赖：`cd frontend` 后执行 `npm ci`。
    - 运行开发服务器：`npm run dev`。
 
 ### 使用方法

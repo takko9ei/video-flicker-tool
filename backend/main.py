@@ -194,8 +194,6 @@ async def analyze_video(req: AnalyzeRequest):
         raise HTTPException(status_code=400, detail="Could not open video file")
         
     fps = cap.get(cv2.CAP_PROP_FPS)
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    
     data = []
     current_frame = 0
     raw_intensities = []
@@ -235,14 +233,16 @@ async def analyze_video(req: AnalyzeRequest):
         
         # Get up to 50 harmonics
         for n in range(1, min(51, len(coeffs))):
-            a_n = float(2 * coeffs[n].real / L)
-            b_n = float(-2 * coeffs[n].imag / L)
+            # For even lengths the Nyquist bin has no distinct negative-frequency partner.
+            scale = 1 if 2 * n == L else 2
+            a_n = float(scale * coeffs[n].real / L)
+            b_n = float(-scale * coeffs[n].imag / L)
             fourier_data["harmonics"].append({"n": n, "a": a_n, "b": b_n})
     
     return {
         "filename": req.filename,
         "fps": fps,
-        "total_frames": total_frames,
+        "total_frames": len(data),
         "data": data,
         "fourier": fourier_data
     }
