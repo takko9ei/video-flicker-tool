@@ -17,7 +17,7 @@ This project is a web application designed to analyze pixel intensity changes in
 ### Deployment
 1. **Backend**
    - Requires Python 3.
-   - Install dependencies: `pip install fastapi uvicorn opencv-python numpy python-multipart`
+   - Install dependencies: `pip install -r backend/requirements.txt`
    - Ensure FFmpeg is installed and added to the system PATH.
    - Start the backend server: `cd backend` then run `uvicorn main:app --reload` (or `python main.py`).
 2. **Frontend**
@@ -48,7 +48,7 @@ This project is a web application designed to analyze pixel intensity changes in
 ### デプロイ方法
 1. **バックエンド**
    - Python 3が必要です。
-   - 依存パッケージのインストール: `pip install fastapi uvicorn opencv-python numpy python-multipart`
+   - 依存パッケージのインストール: `pip install -r backend/requirements.txt`
    - FFmpegがインストールされ、システムのPATHに追加されていることを確認します。
    - バックエンドサーバーの起動: `cd backend` の後、`uvicorn main:app --reload` (または `python main.py`) を実行します。
 2. **フロントエンド**
@@ -79,7 +79,7 @@ This project is a web application designed to analyze pixel intensity changes in
 ### 部署方法
 1. **后端**
    - 需要 Python 3 环境。
-   - 安装依赖：`pip install fastapi uvicorn opencv-python numpy python-multipart`
+   - 安装依赖：`pip install -r backend/requirements.txt`
    - 确保系统已安装 FFmpeg 并已添加到环境变量 PATH 中。
    - 运行后端服务器：`cd backend` 后执行 `uvicorn main:app --reload` (或 `python main.py`)。
 2. **前端**
