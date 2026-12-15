@@ -97,9 +97,9 @@ export default function FlickerAnalysis() {
     setSyncFrame(clampedFrame);
   };
 
-  const syncHover = (e: { activeTooltipIndex?: number }) => {
-    if (e.activeTooltipIndex !== undefined && videoRef.current && analysisData) {
-      const selectedFrame = e.activeTooltipIndex;
+  const syncHover = (e: { activeTooltipIndex?: number | string | null }) => {
+    if (e.activeTooltipIndex !== undefined && e.activeTooltipIndex !== null && videoRef.current && analysisData) {
+      const selectedFrame = Number(e.activeTooltipIndex);
       videoRef.current.currentTime = selectedFrame / analysisData.fps;
     }
   }
