@@ -97,9 +97,9 @@ export default function FlickerAnalysis() {
     setSyncFrame(clampedFrame);
   };
 
-  const syncHover = (e: any) => {
-    if (e.activeTooltipIndex !== undefined && videoRef.current && analysisData) {
-      const selectedFrame = e.activeTooltipIndex;
+  const syncHover = (e: { activeTooltipIndex?: number | string | null }) => {
+    if (e.activeTooltipIndex !== undefined && e.activeTooltipIndex !== null && videoRef.current && analysisData) {
+      const selectedFrame = Number(e.activeTooltipIndex);
       videoRef.current.currentTime = selectedFrame / analysisData.fps;
     }
   }
@@ -170,7 +170,7 @@ export default function FlickerAnalysis() {
 
       if (displayMode === 'relative') {
         finalIntensity = 2 * (d.intensity - minInt) / (maxInt - minInt) - 1;
-        let mappedAC = 2 * (ac - minAC) / (maxAC - minAC) - 1;
+        const mappedAC = 2 * (ac - minAC) / (maxAC - minAC) - 1;
         finalFitted = mappedAC * amplitudeScale;
       } else {
         finalFitted = intensityMean + ac * amplitudeScale;
