@@ -8,8 +8,10 @@ import math
 
 if __package__:
     from .fourier import compute_fourier
+    from .paths import safe_upload_name, safe_upload_path
 else:
     from fourier import compute_fourier
+    from paths import safe_upload_name, safe_upload_path
 
 app = FastAPI(title="Video Flicker Tool API")
 
@@ -24,6 +26,14 @@ app.add_middleware(
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+
+def resolve_upload_path(filename: str) -> str:
+    """Validate a client-supplied filename and resolve it inside UPLOAD_DIR."""
+    try:
+        return safe_upload_path(UPLOAD_DIR, filename)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
 class ProcessRequest(BaseModel):
     filename: str
     start_frame: int
@@ -35,10 +45,14 @@ class ProcessRequest(BaseModel):
 
 @app.post("/upload")
 async def upload_video(file: UploadFile = File(...)):
-    if not file.filename.endswith(".mp4"):
+    try:
+        filename = safe_upload_name(file.filename or "")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    if not filename.endswith(".mp4"):
         raise HTTPException(status_code=400, detail="Only .mp4 files are supported")
-    
-    filepath = os.path.join(UPLOAD_DIR, file.filename)
+
+    filepath = os.path.join(UPLOAD_DIR, filename)
     with open(filepath, "wb") as f:
         content = await file.read()
         f.write(content)
@@ -56,7 +70,7 @@ async def upload_video(file: UploadFile = File(...)):
     cap.release()
     
     return {
-        "filename": file.filename,
+        "filename": filename,
         "fps": fps,
         "total_frames": total_frames,
         "width": width,
@@ -69,7 +83,7 @@ async def get_video(filename: str, request: Request):
     Serves video with Range requests support (206 Partial Content),
     which is absolutely required for HTML5 exact frame seeking.
     """
-    filepath = os.path.join(UPLOAD_DIR, filename)
+    filepath = resolve_upload_path(filename)
     if not os.path.exists(filepath):
         raise HTTPException(status_code=404, detail="File not found")
         
@@ -109,7 +123,7 @@ async def get_video(filename: str, request: Request):
 
 @app.post("/process")
 async def process_video(req: ProcessRequest):
-    input_path = os.path.join(UPLOAD_DIR, req.filename)
+    input_path = resolve_upload_path(req.filename)
     if not os.path.exists(input_path):
         raise HTTPException(status_code=404, detail="Original video not found")
         
@@ -190,7 +204,7 @@ class AnalyzeRequest(BaseModel):
 
 @app.post("/analyze")
 async def analyze_video(req: AnalyzeRequest):
-    input_path = os.path.join(UPLOAD_DIR, req.filename)
+    input_path = resolve_upload_path(req.filename)
     if not os.path.exists(input_path):
         raise HTTPException(status_code=404, detail="Video not found")
         
