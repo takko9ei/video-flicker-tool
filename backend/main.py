@@ -1,4 +1,5 @@
 import os
+import tempfile
 import cv2
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Form
 from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
@@ -9,9 +10,13 @@ import math
 if __package__:
     from .fourier import compute_fourier
     from .paths import safe_upload_name, safe_upload_path
+    from .ranges import parse_range
+    from .uploads import UploadTooLarge, write_upload_capped
 else:
     from fourier import compute_fourier
     from paths import safe_upload_name, safe_upload_path
+    from ranges import parse_range
+    from uploads import UploadTooLarge, write_upload_capped
 
 app = FastAPI(title="Video Flicker Tool API")
 
@@ -24,6 +29,8 @@ app.add_middleware(
 )
 
 UPLOAD_DIR = "uploads"
+MAX_UPLOAD_MB = int(os.getenv("VIDEO_FLICKER_MAX_UPLOAD_MB", "512"))
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
@@ -53,22 +60,29 @@ async def upload_video(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="Only .mp4 files are supported")
 
     filepath = os.path.join(UPLOAD_DIR, filename)
-    with open(filepath, "wb") as f:
-        content = await file.read()
-        f.write(content)
-        
-    # Extract metadata using OpenCV
-    cap = cv2.VideoCapture(filepath)
-    if not cap.isOpened():
-        raise HTTPException(status_code=400, detail="Could not open video file")
-        
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    
-    cap.release()
-    
+    # Keep an existing video intact until its replacement has been validated.
+    with tempfile.TemporaryDirectory(dir=UPLOAD_DIR) as staging_dir:
+        staged_path = os.path.join(staging_dir, "upload.mp4")
+        try:
+            await write_upload_capped(file, staged_path, MAX_UPLOAD_BYTES)
+        except UploadTooLarge:
+            raise HTTPException(
+                status_code=413, detail=f"Upload exceeds {MAX_UPLOAD_MB} MiB limit"
+            )
+
+        cap = cv2.VideoCapture(staged_path)
+        try:
+            if not cap.isOpened():
+                raise HTTPException(status_code=400, detail="Could not open video file")
+
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+            height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        finally:
+            cap.release()
+        os.replace(staged_path, filepath)
+
     return {
         "filename": filename,
         "fps": fps,
@@ -86,40 +100,41 @@ async def get_video(filename: str, request: Request):
     filepath = resolve_upload_path(filename)
     if not os.path.exists(filepath):
         raise HTTPException(status_code=404, detail="File not found")
-        
-    file_size = os.path.getsize(filepath)
+
     range_header = request.headers.get("range")
-    
-    if range_header:
-        # e.g. "bytes=0-"
-        byte1, byte2 = 0, None
-        match = range_header.replace("bytes=", "").split("-")
-        if match[0]:
-            byte1 = int(match[0])
-        if len(match) > 1 and match[1]:
-            byte2 = int(match[1])
-            
-        length = file_size - byte1
-        if byte2 is not None:
-            length = byte2 + 1 - byte1
-            
-        def file_iterator(filepath, offset, chunk_size):
-            with open(filepath, "rb") as f:
-                f.seek(offset)
-                chunk = f.read(chunk_size)
-                while chunk:
-                    yield chunk
-                    chunk = f.read(chunk_size)
-                    
-        headers = {
-            "Content-Range": f"bytes {byte1}-{byte1 + length - 1}/{file_size}",
-            "Accept-Ranges": "bytes",
-            "Content-Length": str(length),
-            "Content-Type": "video/mp4",
-        }
-        return StreamingResponse(file_iterator(filepath, byte1, length), status_code=206, headers=headers)
-    else:
+    if range_header is None:
         return FileResponse(filepath, media_type="video/mp4")
+
+    file_size = os.path.getsize(filepath)
+    try:
+        start, end = parse_range(range_header, file_size)
+    except ValueError:
+        raise HTTPException(
+            status_code=416,
+            detail="Range not satisfiable",
+            headers={"Content-Range": f"bytes */{file_size}"},
+        )
+
+    length = end - start + 1
+
+    def file_iterator():
+        with open(filepath, "rb") as f:
+            f.seek(start)
+            remaining = length
+            while remaining:
+                chunk = f.read(min(64 * 1024, remaining))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+                yield chunk
+
+    headers = {
+        "Content-Range": f"bytes {start}-{end}/{file_size}",
+        "Accept-Ranges": "bytes",
+        "Content-Length": str(length),
+        "Content-Type": "video/mp4",
+    }
+    return StreamingResponse(file_iterator(), status_code=206, headers=headers)
 
 @app.post("/process")
 async def process_video(req: ProcessRequest):
