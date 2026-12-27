@@ -8,11 +8,13 @@ from pydantic import BaseModel
 import math
 
 if __package__:
+    from .cors import parse_cors_origins
     from .fourier import compute_fourier
     from .paths import safe_upload_name, safe_upload_path
     from .ranges import parse_range
     from .uploads import UploadTooLarge, write_upload_capped
 else:
+    from cors import parse_cors_origins
     from fourier import compute_fourier
     from paths import safe_upload_name, safe_upload_path
     from ranges import parse_range
@@ -22,10 +24,11 @@ app = FastAPI(title="Video Flicker Tool API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=parse_cors_origins(os.getenv("VIDEO_FLICKER_CORS_ORIGINS")),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Range"],
+    expose_headers=["Content-Range", "Accept-Ranges", "Content-Length"],
 )
 
 UPLOAD_DIR = "uploads"
